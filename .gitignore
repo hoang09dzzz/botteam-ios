@@ -1,0 +1,3 @@
+app/ios/build/
+app/ios/out/
+app/ios/*.xcodeproj/

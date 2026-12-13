@@ -1,0 +1,51 @@
+# Build app iPhone BOT-TEAM (.ipa và .tipa, chưa ký) trên máy Mac của GitHub.
+# Chạy tay: tab Actions -> "App iPhone" -> Run workflow. Xong tải ở mục Artifacts của lượt chạy.
+# - .tipa: cài bằng TrollStore.
+# - .ipa: ký lại bằng Apple ID của bạn (Sideloadly, AltStore, eSign...) rồi cài.
+name: App iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/ios/**'
+      - '.github/workflows/ios-app.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài XcodeGen
+        run: brew install xcodegen
+
+      - name: Tạo project Xcode
+        working-directory: app/ios
+        run: xcodegen generate
+
+      - name: Build (không ký)
+        working-directory: app/ios
+        run: |
+          xcodebuild -project BotTeam.xcodeproj -scheme BotTeam -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Đóng gói .ipa và .tipa
+        working-directory: app/ios
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/BotTeam.app out/Payload/
+          # Ký tạm (ad-hoc): TrollStore và các công cụ ký lại đều nhận.
+          codesign --force --sign - --timestamp=none out/Payload/BotTeam.app
+          cd out
+          zip -qry BOT-TEAM.ipa Payload
+          cp BOT-TEAM.ipa BOT-TEAM.tipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOT-TEAM-iPhone
+          path: |
+            app/ios/out/BOT-TEAM.ipa
+            app/ios/out/BOT-TEAM.tipa
